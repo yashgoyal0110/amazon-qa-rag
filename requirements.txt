@@ -6,3 +6,6 @@ scikit-learn
 matplotlib
 pyarrow
 jupyter
+# RAG system
+rank-bm25
+requests
