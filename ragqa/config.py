@@ -47,7 +47,7 @@ class RAGConfig:
 
 
 # The configuration chosen in M4 (used by the web app and the final test).
-FINAL_CONFIG = RAGConfig(strategy="S3", k=5, prompt_version="v1")
+FINAL_CONFIG = RAGConfig(strategy="S3", k=10, prompt_version="v3")
 
 STRATEGY_NAMES = {
     "S0": "No retrieval",
