@@ -6,6 +6,7 @@ import pytest
 from ragqa.config import RAGConfig
 from ragqa.data import chunk_text, chunks_by_product
 from ragqa.llm import LLMError
+from ragqa.perturb import add_typos, casual
 from ragqa.pipeline import RAGPipeline
 from ragqa.prompts import answer_prompt
 from ragqa.retrievers import BM25Retriever, NoRetriever
@@ -37,6 +38,10 @@ def test_pii_masking():
     assert mask_pii("mail me at john.doe@gmail.com or 555-123-4567") == "mail me at [EMAIL] or [PHONE]"
 
 
+def test_perturbations_are_deterministic():
+    q = "Will this charger work with my Samsung Galaxy phone?"
+    assert add_typos(q, seed=1) == add_typos(q, seed=1)
+    assert casual("Will this work with your phone?") == "will this work w/ ur phone"
 
 
 def test_bm25_finds_relevant_passage():
