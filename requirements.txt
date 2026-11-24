@@ -9,3 +9,6 @@ jupyter
 # RAG system
 rank-bm25
 requests
+# web app (M5)
+fastapi
+uvicorn
