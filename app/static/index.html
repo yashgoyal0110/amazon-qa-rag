@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product Q&amp;A Assistant</title>
+<style>
+  :root {
+    --bg: #f4f6f8; --panel: #fff; --ink: #14212b; --muted: #5d6b78; --line: #e2e7ec;
+    --navy: #0f2233; --accent: #1f6fa8; --accent-soft: #e6f0f8; --orange: #d9702a; --orange-soft: #fbeee4;
+    --green: #2e8b57; --green-soft: #e6f4ec; --red: #c0392b; --red-soft: #fbe9e7; --grey-soft: #eef1f4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: var(--navy); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 14px; }
+  header .logo { font-weight: 750; font-size: 17px; }
+  header .sub { color: #9fb6c9; font-size: 13px; }
+  header a { margin-left: auto; color: #cfe0ee; font-size: 13px; text-decoration: none; border: 1px solid rgba(255,255,255,.2); padding: 5px 10px; border-radius: 7px; }
+  .wrap { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 20px; padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  aside { padding: 14px; height: calc(100vh - 100px); display: flex; flex-direction: column; position: sticky; top: 20px; }
+  aside input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+  #plist { overflow: auto; margin-top: 10px; flex: 1; }
+  .pitem { padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 13.5px; border: 1px solid transparent; }
+  .pitem:hover { background: var(--bg); }
+  .pitem.on { background: var(--accent-soft); border-color: #bcd6ea; }
+  .pitem .meta { color: var(--muted); font-size: 12px; }
+  main { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+  .product { padding: 18px 20px; }
+  .product h2 { margin: 0 0 6px; font-size: 19px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chip { background: var(--grey-soft); border: 0; border-radius: 99px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+  .chip:hover { background: var(--accent-soft); color: var(--accent); }
+  .ask { padding: 16px 20px; }
+  .ask textarea { width: 100%; min-height: 64px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; resize: vertical; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; border-right: 1px solid var(--line); }
+  .seg button:last-child { border-right: 0; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .btn { border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.secondary { background: var(--orange-soft); color: var(--orange); }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  .results { display: grid; gap: 16px; }
+  .results.compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { padding: 16px 18px; }
+  .card .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .card .strategy { font-weight: 700; }
+  .badge { font-size: 12px; font-weight: 650; padding: 2px 9px; border-radius: 99px; }
+  .b-grounded { background: var(--green-soft); color: var(--green); }
+  .b-general { background: var(--orange-soft); color: var(--orange); }
+  .b-not_sure { background: var(--grey-soft); color: var(--muted); }
+  .b-fallback, .b-no_evidence { background: var(--red-soft); color: var(--red); }
+  .answer { font-size: 16.5px; margin: 4px 0 10px; }
+  .stats { color: var(--muted); font-size: 12.5px; margin-left: auto; }
+  details summary { cursor: pointer; color: var(--accent); font-size: 13.5px; }
+  .passage { font-size: 13px; padding: 8px 10px; border-left: 3px solid var(--line); margin: 8px 0; background: #fafbfc; border-radius: 0 6px 6px 0; }
+  .passage.used { border-left-color: var(--green); background: #f3faf6; }
+  .passage .src { font-weight: 650; color: var(--muted); font-size: 12px; }
+  .fb { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .fb button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  .error { padding: 12px 16px; background: var(--red-soft); color: var(--red); border-radius: 10px; }
+  .empty { color: var(--muted); padding: 30px; text-align: center; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); padding: 12px; } aside { height: 300px; position: static; } .results.compare { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <div><div class="logo">Product Q&amp;A Assistant</div><div class="sub">Answers shopper questions from the product page and customer reviews · Gemini 3.8 Flash + RAG</div></div>
+  <a href="/monitor" target="_blank">Monitoring dashboard ↗</a>
+</header>
+
+<div class="wrap">
+  <aside class="panel">
+    <input id="search" placeholder="Search products (e.g. galaxy case, charger)">
+    <div id="plist"></div>
+  </aside>
+
+  <main>
+    <section class="panel product" id="product"><div class="empty">Choose a product on the left.</div></section>
+
+    <section class="panel ask">
+      <textarea id="question" placeholder="Ask a question about this product, e.g. &quot;Will this fit my Galaxy S4?&quot;"></textarea>
+      <div class="row">
+        <div class="seg" id="strategy">
+          <button data-s="S0">S0 No retrieval</button>
+          <button data-s="S1">S1 BM25</button>
+          <button data-s="S2">S2 Semantic</button>
+          <button data-s="S3" class="on">S3 Hybrid</button>
+        </div>
+        <button class="btn primary" id="askBtn">Ask</button>
+        <button class="btn secondary" id="cmpBtn">Compare all 4 strategies</button>
+      </div>
+    </section>
+
+    <section class="results" id="results"></section>
+  </main>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const NAMES = {S0: "S0 · No retrieval", S1: "S1 · BM25", S2: "S2 · Semantic", S3: "S3 · Hybrid"};
+const KIND = {grounded: "✓ Based on product info & reviews", general: "⚠ General guidance (not in product info)",
+              not_sure: "Not sure", fallback: "Service issue: showing evidence only",
+              no_evidence: "⚠ Model knowledge only (no evidence checked)"};
+let current = null, strategy = "S3";
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+
+async function loadProducts(q = "") {
+  const list = await api("/api/products?limit=40&q=" + encodeURIComponent(q));
+  $("#plist").innerHTML = list.map(p => `<div class="pitem ${current && current.asin === p.asin ? "on" : ""}" data-a="${p.asin}">
+      ${esc(p.title.length > 90 ? p.title.slice(0, 90) + "…" : p.title)}<div class="meta">${esc(p.brand || "")} ${p.price ? "· " + esc(p.price) : ""} · ${p.reviews} reviews</div></div>`).join("")
+    || '<div class="empty">No products found.</div>';
+  document.querySelectorAll(".pitem").forEach(el => el.onclick = () => selectProduct(el.dataset.a));
+  if (!current && list.length) selectProduct(list[0].asin);
+}
+
+async function selectProduct(asin) {
+  current = await api("/api/products/" + asin);
+  document.querySelectorAll(".pitem").forEach(el => el.classList.toggle("on", el.dataset.a === asin));
+  $("#product").innerHTML = `<h2>${esc(current.title)}</h2>
+    <div style="color:var(--muted);font-size:13.5px">${esc(current.brand || "Unknown brand")} ${current.price ? "· " + esc(current.price) : ""} · ${current.reviews} customer reviews · ID ${asin}</div>
+    ${current.examples.length ? `<div style="margin-top:12px;font-size:13px;color:var(--muted)">Real customer questions (unseen test set):</div>
+    <div class="chips">${current.examples.map(q => `<button class="chip">${esc(q)}</button>`).join("")}</div>` : ""}`;
+  document.querySelectorAll(".chip").forEach(c => c.onclick = () => { $("#question").value = c.textContent; });
+  $("#results").innerHTML = "";
+}
+
+function card(r) {
+  const used = new Set(r.sources);
+  return `<div class="panel card">
+    <div class="head"><span class="strategy">${NAMES[r.strategy]}</span><span class="badge b-${r.kind}">${KIND[r.kind]}</span>
+      <span class="stats">${r.latency}s${r.cached ? " (cached)" : ""} · ${r.tokens} tokens</span></div>
+    <div class="answer">${esc(r.answer)}</div>
+    ${r.fallback_retriever ? `<div style="font-size:12.5px;color:var(--orange)">Fallback used: ${esc(r.fallback_retriever)}</div>` : ""}
+    ${r.passages.length ? `<details ${r.kind === "fallback" ? "open" : ""}><summary>Evidence: ${r.passages.length} passages (${used.size} cited)</summary>
+      ${r.passages.map(p => `<div class="passage ${used.has(p.n) ? "used" : ""}"><span class="src">[${p.n}] ${p.source === "review" ? "Review" + (p.rating ? " · " + "★".repeat(p.rating) : "") : "Product page"}${used.has(p.n) ? " · cited" : ""}</span><br>${esc(p.text)}</div>`).join("")}
+    </details>` : `<div style="font-size:13px;color:var(--muted)">No evidence used (answer from the model's own knowledge).</div>`}
+    <div class="fb">Was this helpful? <button data-id="${r.request_id}" data-h="1">👍</button><button data-id="${r.request_id}" data-h="0">👎</button></div>
+  </div>`;
+}
+
+function bindFeedback() {
+  document.querySelectorAll(".fb button").forEach(b => b.onclick = async () => {
+    await api("/api/feedback", {request_id: b.dataset.id, helpful: b.dataset.h === "1"});
+    b.parentElement.innerHTML = "Thanks for the feedback!";
+  });
+}
+
+async function run(compare) {
+  const question = $("#question").value.trim();
+  if (!current) return;
+  const btn = compare ? $("#cmpBtn") : $("#askBtn");
+  const label = btn.textContent;
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Thinking…';
+  try {
+    if (compare) {
+      const res = await api("/api/compare", {asin: current.asin, question});
+      $("#results").className = "results compare";
+      $("#results").innerHTML = ["S0", "S1", "S2", "S3"].map(s => card(res[s])).join("");
+    } else {
+      const res = await api("/api/ask", {asin: current.asin, question, strategy});
+      $("#results").className = "results";
+      $("#results").innerHTML = card(res);
+    }
+    bindFeedback();
+  } catch (e) {
+    $("#results").className = "results";
+    $("#results").innerHTML = `<div class="error">${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+
+document.querySelectorAll("#strategy button").forEach(b => b.onclick = () => {
+  strategy = b.dataset.s;
+  document.querySelectorAll("#strategy button").forEach(x => x.classList.toggle("on", x === b));
+});
+$("#askBtn").onclick = () => run(false);
+$("#cmpBtn").onclick = () => run(true);
+$("#question").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); run(false); } });
+let timer;
+$("#search").addEventListener("input", e => { clearTimeout(timer); timer = setTimeout(() => loadProducts(e.target.value), 250); });
+
+// Demo links: /?asin=...&q=...&compare=1 opens a product and asks the question straight away
+(async () => {
+  const params = new URLSearchParams(location.search);
+  await loadProducts();
+  if (params.get("asin")) {
+    await selectProduct(params.get("asin"));
+    if (params.get("q")) {
+      $("#question").value = params.get("q");
+      run(params.get("compare") === "1");
+    }
+  }
+})();
+</script>
+</body>
+</html>
