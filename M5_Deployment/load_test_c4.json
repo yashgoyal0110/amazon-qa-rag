@@ -1,0 +1,18 @@
+{
+  "strategy": "S3",
+  "requests": 40,
+  "concurrency": 4,
+  "success_rate": 1.0,
+  "latency_p50": 3.65,
+  "latency_p95": 9.6,
+  "latency_max": 11.43,
+  "retrieval_ms_p50": 438.2,
+  "throughput_per_min": 52.5,
+  "answer_kinds": {
+    "grounded": 22,
+    "general": 17,
+    "not_sure": 1,
+    "fallback": 0
+  },
+  "errors": []
+}
