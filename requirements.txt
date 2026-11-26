@@ -12,3 +12,7 @@ requests
 # web app (M5)
 fastapi
 uvicorn
+# building the report / slides
+python-docx
+python-pptx
+markdown
