@@ -1,0 +1,212 @@
+    <!-- ===================== M5 ===================== -->
+    <section class="slide divider m5" data-section="M5 · Deployment" data-title="M5: Deployment prototype">
+      <div class="big">M5</div>
+      <h2>Deployment prototype</h2>
+      <p class="lead">A working web app and REST API, with measured performance, monitoring and failure handling.</p>
+      <div class="chips"><span class="chip">Working app / API</span><span class="chip">Performance measurements</span><span class="chip">Monitoring strategy</span><span class="chip">Failure handling</span></div>
+      <div class="notes">Milestone five: turning the model into a working system.</div>
+    </section>
+
+    <section class="slide m5" data-section="M5 · Deployment" data-title="The app (live demo)">
+      <div class="kicker">M5 · Working application · <span style="color:var(--muted)">live demo: <code>uvicorn app.main:app</code> → localhost:8000</span></div>
+      <h2>Ask a question, or compare all four strategies side by side</h2>
+      <div class="split" style="grid-template-columns: minmax(0,1.75fr) minmax(0,1fr)">
+        <img class="shot" src="{{img:img/app_compare.png}}" alt="App comparing four strategies">
+        <div class="grid">
+          <div class="card"><h3>Real test question</h3><p><em>"Does this fit the Voyager Legend?"</em><br>Real customer answer: <strong>"Yes! a perfect fit"</strong></p></div>
+          <div class="card" style="border-left:5px solid var(--red)"><h3>S0 · confidently wrong</h3><p>"No, ... does not fit the Voyager Legend", with a red <strong>"model knowledge only"</strong> badge.</p></div>
+          <div class="card" style="border-left:5px solid var(--green)"><h3>S1–S3 · correct, with proof</h3><p>"Yes, customer reviews confirm it fits", green badge, the cited review highlighted.</p></div>
+        </div>
+      </div>
+      <div class="notes">This is my application. On the left you search products; for each product you see real customer questions from my unseen test set. You can ask one strategy, or compare all four side by side. Here is a real test question: does this case fit the Voyager Legend headset? The real customer answer is "yes, a perfect fit". Without retrieval, Gemini confidently says no, and the app marks it with a red "model knowledge only" badge. All three RAG strategies say yes, show a green evidence badge, and highlight the review that proves it. I will show this live in a moment.</div>
+    </section>
+
+    <section class="slide m5" data-section="M5 · Deployment" data-title="Architecture & API">
+      <div class="kicker">M5 · Model deployment</div>
+      <h2>The evaluated model is exactly what is served</h2>
+      <div class="pipeline" style="margin-bottom:6px">
+        <div class="pipe"><div class="t">Browser</div><div class="d">web UI · monitoring page</div></div>
+        <div class="arrow">→</div>
+        <div class="pipe hl"><div class="t">FastAPI</div><div class="d">validation · rate limit · logging</div></div>
+        <div class="arrow">→</div>
+        <div class="pipe hl"><div class="t">ragqa pipeline</div><div class="d">S3 hybrid · k = 10 · prompt v3</div></div>
+        <div class="arrow">→</div>
+        <div class="pipe llm"><div class="t">Gemini API</div><div class="d">3.8 Flash + embeddings</div></div>
+      </div>
+      <div class="split even" style="align-items:start">
+        <div class="table-box">
+          <table class="t" style="font-size:14.5px">
+            <tr><th>Endpoint</th><th>Purpose</th></tr>
+            <tr><td><code>POST /api/ask</code></td><td class="muted">answer + type + sources + latency + tokens</td></tr>
+            <tr><td><code>POST /api/compare</code></td><td class="muted">all four strategies side by side</td></tr>
+            <tr><td><code>GET /api/products</code></td><td class="muted">search the 3,614 products</td></tr>
+            <tr><td><code>POST /api/feedback</code></td><td class="muted">👍 / 👎 per answer</td></tr>
+            <tr><td><code>GET /api/metrics</code></td><td class="muted">monitoring metrics</td></tr>
+            <tr><td><code>GET /api/health</code> · <code>/docs</code></td><td class="muted">health check · interactive API docs</td></tr>
+          </table>
+        </div>
+        <div class="grid">
+          <div class="card tint"><h3>🐳 Docker</h3><p><code>docker build -t amazon-qa .</code> · no model weights inside: BM25 + API calls, so it runs on any small CPU server; built-in health check.</p></div>
+          <div class="card tint"><h3>⚡ One-time pre-computation</h3><p>All 163,371 passages embedded in advance and cached, so a request only embeds the question.</p></div>
+        </div>
+      </div>
+      <div class="notes">For deployment I wrapped the same ragqa package in a FastAPI service, so the model I evaluated is exactly the model I serve. The API has endpoints to ask, to compare strategies, to search products, to give feedback, and to read monitoring metrics, plus a health check and automatic API documentation. It is packaged with a Dockerfile; because there are no model weights, just BM25 and API calls, it runs on any small server. One deployment step matters a lot for speed: I embed all 163 thousand passages once in advance, so a request only needs to embed the question.</div>
+    </section>
+
+    <section class="slide m5" data-section="M5 · Deployment" data-title="Performance measurements">
+      <div class="kicker">M5 · Performance measurements · load test on the running API · unseen train-split questions (no cache)</div>
+      <h2>~3.5 seconds per answer, 52 answers per minute</h2>
+      <div class="split even" style="align-items:start">
+        <div class="table-box">
+          <table class="t" style="font-size:15px">
+            <tr><th>Scenario</th><th class="num">p50</th><th class="num">p95</th><th class="num">Throughput</th></tr>
+            <tr><td>1 user, before pre-computing embeddings</td><td class="num">5.1 s</td><td class="num">8.5 s</td><td class="num">11 / min</td></tr>
+            <tr class="best"><td>1 user, after (40 requests)</td><td class="num">3.6 s</td><td class="num">5.8 s</td><td class="num">14 / min</td></tr>
+            <tr><td>4 users in parallel (40 requests)</td><td class="num">3.7 s</td><td class="num">9.6 s</td><td class="num">52 / min</td></tr>
+          </table>
+          <p class="tiny muted" style="padding:6px 12px">Success rate 100% in all runs · repeated questions are served from cache in milliseconds</p>
+        </div>
+        <div class="grid">
+          <div class="bars">
+            <div class="small muted">Where the time goes (median, 1 user)</div>
+            <div class="bar-row" style="grid-template-columns:200px minmax(0,1fr) 64px"><span>Retrieval, before</span><div class="bar-track"><div class="bar-fill grey" style="width:34%"></div></div><span class="bar-val">1.69 s</span></div>
+            <div class="bar-row" style="grid-template-columns:200px minmax(0,1fr) 64px"><span><strong>Retrieval, after</strong></span><div class="bar-track"><div class="bar-fill green" style="width:9%"></div></div><span class="bar-val">0.45 s</span></div>
+            <div class="bar-row" style="grid-template-columns:200px minmax(0,1fr) 64px"><span>Gemini answer</span><div class="bar-track"><div class="bar-fill orange" style="width:62%"></div></div><span class="bar-val">3.1 s</span></div>
+          </div>
+          <div class="callout small">Median well within target; p95 <strong>5.8 s narrowly misses ≤ 5 s</strong> because of occasional slow Gemini responses (max 16.5 s). Next step: stream the answer so text appears after ~1 s.</div>
+        </div>
+      </div>
+      <div class="notes">I measured performance with a load test on the running API, using questions from the training split that had never been asked, so every request was a real Gemini call. Pre-computing the embeddings cut retrieval from 1.7 seconds to under half a second, and the median answer time from 5.1 to 3.6 seconds. With four users in parallel, the system handled 52 answers per minute with no errors. The 95th percentile, 5.8 seconds, narrowly misses my 5 second target. Almost all of that is time spent inside Gemini, so the next step would be to stream the answer to the browser.</div>
+    </section>
+
+    <section class="slide m5" data-section="M5 · Deployment" data-title="Monitoring">
+      <div class="kicker">M5 · Monitoring strategy</div>
+      <h2>A live dashboard with alerts tied to the M1 targets</h2>
+      <div class="split" style="grid-template-columns: minmax(0,1.5fr) minmax(0,1fr)">
+        <img class="shot" src="{{img:img/monitor.png}}" alt="Monitoring dashboard">
+        <div class="table-box">
+          <table class="t" style="font-size:13.5px">
+            <tr><th>Monitored</th><th>Alert</th></tr>
+            <tr><td>Latency p50 / p95</td><td class="muted">p95 &gt; 5 s</td></tr>
+            <tr><td>Gemini errors (fallbacks)</td><td class="muted">&gt; 5% of last 50</td></tr>
+            <tr><td>Grounded / general / not sure mix</td><td class="muted">&gt; 80% not grounded</td></tr>
+            <tr><td>User feedback 👍 / 👎</td><td class="muted">weekly review</td></tr>
+            <tr><td>Rejected requests</td><td class="muted">spikes = misuse</td></tr>
+            <tr><td>Tokens, cache hit rate</td><td class="muted">cost budget</td></tr>
+            <tr><td>Offline quality: judge re-checks logged answers</td><td class="muted">&gt; 10% unsupported</td></tr>
+          </table>
+          <p class="tiny muted" style="padding:6px 12px">Every request is logged with personal data masked.</p>
+        </div>
+      </div>
+      <div class="notes">Monitoring is built in. Every request is logged, with emails and phone numbers masked first, and the dashboard shows latency, the mix of answer types, Gemini errors, user feedback, rejected requests and token usage, refreshing every five seconds. Alerts are tied to the targets from M1: for example the dashboard here is correctly raising an alert because p95 latency is above 5 seconds. On top of that, a script lets the judge re-check a sample of real logged answers for unsupported claims, so quality is monitored, not just speed.</div>
+    </section>
+
+    <section class="slide m5" data-section="M5 · Deployment" data-title="Failure handling">
+      <div class="kicker">M5 · Failure handling · tested live with an invalid API key</div>
+      <h2>When something breaks, the shopper still gets help</h2>
+      <div class="split" style="grid-template-columns: minmax(0,1.3fr) minmax(0,1fr)">
+        <img class="shot" src="{{img:img/app_fallback.png}}" alt="Fallback answer when Gemini is unavailable">
+        <div class="table-box">
+          <table class="t" style="font-size:13.5px">
+            <tr><th>Failure</th><th>Handling</th></tr>
+            <tr><td>Gemini timeout / 429 / 5xx</td><td class="muted">retries with back-off, then show the best evidence</td></tr>
+            <tr><td>Embedding API down</td><td class="muted">fall back to BM25</td></tr>
+            <tr><td>Malformed model output</td><td class="muted">treated as a failure → fallback</td></tr>
+            <tr><td>Empty / too long question</td><td class="muted">422, friendly message</td></tr>
+            <tr><td>Unknown product</td><td class="muted">404</td></tr>
+            <tr><td>Too many requests</td><td class="muted">429 (tested: 18 of 40 burst requests)</td></tr>
+            <tr><td>Instructions inside reviews</td><td class="muted">prompt rule + fixed JSON output</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="notes">I also designed for failure, and tested it by running the app with an invalid API key. Both the embedding call and Gemini failed, yet the shopper did not see an error page: the app fell back to keyword search and showed the most relevant reviews, and as you can see, the top review actually answers the question. Other failures are handled too: invalid questions, unknown products, too many requests, which I tested with a burst of requests, and instructions hidden inside reviews, which the prompt tells the model to ignore.</div>
+    </section>
+
+    <!-- ===================== M6 ===================== -->
+    <section class="slide divider m6" data-section="M6 · Final Delivery" data-title="M6: Business value & wrap-up">
+      <div class="big">M6</div>
+      <h2>Business value &amp; final delivery</h2>
+      <p class="lead">What this means for the business, what we would do next, and everything we delivered.</p>
+      <div class="chips"><span class="chip">Technical report</span><span class="chip">GitHub repository</span><span class="chip">Live demo</span><span class="chip">Business presentation</span></div>
+      <div class="notes">Finally, milestone six: the business value and the final delivery.</div>
+    </section>
+
+    <section class="slide m6" data-section="M6 · Final Delivery" data-title="Business impact">
+      <div class="kicker">M6 · Business impact</div>
+      <h2>Instant answers shoppers can trust, and data sellers can act on</h2>
+      <div class="grid g4">
+        <div class="stat green"><div class="v">~3.5 s</div><div class="l">instead of hours or days for a community answer</div></div>
+        <div class="stat green"><div class="v">90%</div><div class="l">answers judged correct or partly correct (vs 74% without RAG)</div></div>
+        <div class="stat green"><div class="v">1%</div><div class="l">unsupported claims in evidence-based answers (vs 74% without RAG)</div></div>
+        <div class="stat"><div class="v" style="color:var(--ink)">~1,500</div><div class="l">tokens per answer; repeated questions are free (cache)</div></div>
+      </div>
+      <div class="grid g3" style="margin-top:4px">
+        <div class="card"><h3>🛒 Conversion</h3><p>Questions answered while the shopper is still on the page, including long-tail products nobody would answer.</p></div>
+        <div class="card"><h3>↩️ Fewer returns</h3><p>Evidence-based answers almost never invent compatibility facts, the classic "it doesn't fit" return.</p></div>
+        <div class="card"><h3>📝 Better listings</h3><p>The 57% of questions answered only with general guidance tell sellers exactly which facts their page is missing.</p></div>
+      </div>
+      <div class="callout">Recommendation: deploy S3 with prompt v3 and <strong>always show the answer badge</strong>; use the strict prompt for high-risk categories (0% unsupported claims).</div>
+      <div class="notes">What does this mean for the business? Shoppers get an answer in about three and a half seconds instead of hours or days. Ninety percent of answers are judged correct or partly correct, and answers presented as evidence-based contain unsupported claims only one percent of the time, compared with 74 percent without retrieval. That means fewer "it doesn't fit" returns. And there is a bonus: every question that can only be answered with general guidance tells the seller exactly what is missing from their product page. My recommendation is to deploy the hybrid system and always show the answer badge, and to use the strict prompt for high-risk product categories.</div>
+    </section>
+
+    <section class="slide m6" data-section="M6 · Final Delivery" data-title="Limitations & future work">
+      <div class="kicker">M6 · Limitations &amp; future work</div>
+      <h2>What we would improve next</h2>
+      <div class="split even big-cards" style="align-items:stretch">
+        <div class="grid">
+          <div class="card" style="border-left:5px solid var(--orange)"><h3>Limitations</h3>
+            <ul class="clean muted">
+              <li><strong>Noisy references:</strong> community answers and automatic yes/no labels are often informal or wrong.</li>
+              <li><strong>LLM judge</strong> agrees 87% with objective labels but is lenient: accuracy is an upper bound.</li>
+              <li><strong>Word-overlap recall</strong> is a coarse proxy for retrieval quality.</li>
+              <li>One category, 2006–2015 data, products with reviews only; 500-question test set.</li>
+            </ul></div>
+        </div>
+        <div class="grid">
+          <div class="card" style="border-left:5px solid var(--green)"><h3>Future work</h3>
+            <ul class="clean muted">
+              <li>Add <strong>product specifications</strong> and past Q&amp;A to the knowledge base → more evidence-based answers.</li>
+              <li><strong>Human labels</strong> for 100+ answers to calibrate the judge (sheet already prepared).</li>
+              <li>Smaller chunks + a <strong>re-ranker</strong>; <strong>streaming</strong> answers for lower perceived latency.</li>
+              <li><strong>A/B test</strong> the answer badges with real shoppers: conversion and return rates.</li>
+            </ul></div>
+        </div>
+      </div>
+      <div class="notes">I also want to be clear about the limitations. The reference answers come from the community and are often informal or wrong, and the automatic yes/no labels are noisy. My judge agrees with objective labels 87 percent of the time but is somewhat lenient, so absolute accuracy is an upper bound, while comparisons between strategies remain fair. And the word-overlap recall metric is only a rough proxy. Next, I would add product specifications to the knowledge base, collect human labels to calibrate the judge, try a re-ranker and streaming answers, and run an A/B test with real shoppers.</div>
+    </section>
+
+    <section class="slide m6" data-section="M6 · Final Delivery" data-title="Deliverables checklist">
+      <div class="kicker">M6 · Everything the handbook asks for</div>
+      <h2>All six milestones delivered</h2>
+      <div class="grid g3" style="font-size:14.5px">
+        <div class="card"><h3><span class="pill blue">M1</span> Problem &amp; business case</h3><p><span class="check">✓</span>Problem brief · users · objective<br><span class="check">✓</span>Success metrics · feasibility<br><code>M1_Problem_Definition.md</code></p></div>
+        <div class="card"><h3><span class="pill orange">M2</span> Data preparation</h3><p><span class="check">✓</span>Data card · EDA · cleaning<br><span class="check">✓</span>Statistics · split · privacy<br><code>M2 notebook + report</code></p></div>
+        <div class="card"><h3><span class="pill purple">M3</span> Model development</h3><p><span class="check">✓</span>Baseline (S0, S1) · candidates (S2, S3)<br><span class="check">✓</span>Git history · experiment log<br><code>ragqa/ · M3 notebook</code></p></div>
+        <div class="card"><h3><span class="pill green">M4</span> Evaluation &amp; optimisation</h3><p><span class="check">✓</span>6 iterations · model optimisation<br><span class="check">✓</span>Test set · robustness · error analysis<br><code>M4 notebook</code></p></div>
+        <div class="card"><h3><span class="pill teal">M5</span> Deployment</h3><p><span class="check">✓</span>Web app + REST API · Docker<br><span class="check">✓</span>Load test · monitoring · failure handling<br><code>app/ · M5_Deployment.md</code></p></div>
+        <div class="card"><h3><span class="pill grey">M6</span> Final delivery</h3><p><span class="check">✓</span>Technical report (PDF + DOCX)<br><span class="check">✓</span>GitHub repo · live demo · this deck<br><code>M6_Final_Delivery/</code></p></div>
+      </div>
+      <div class="callout small">Reproducible end to end: fixed seeds, cached model responses, 30 logged experiments with Git commits, 12 unit tests. Repository: <strong>github.com/yashgoyal0110/amazon-qa-rag</strong></div>
+      <div class="notes">This slide maps every deliverable from the handbook to where it lives in my repository. All six milestones are complete: the problem definition, the data notebook and data card, the ragqa package with its experiment log, the evaluation notebook, the deployed application with monitoring, and the final report in PDF and Word, this presentation, and the GitHub repository. Everything is reproducible: fixed random seeds, cached model responses, thirty logged experiments each tied to a Git commit, and unit tests.</div>
+    </section>
+
+    <section class="slide m6" data-section="M6 · Final Delivery" data-title="Key takeaways">
+      <div class="kicker">Conclusion</div>
+      <h2>Four things we learned</h2>
+      <div class="grid g2 big-cards" style="grid-auto-rows:1fr">
+        <div class="card" style="border-top:5px solid var(--green)"><div class="badge" style="background:var(--green-soft);color:var(--green)">1</div><h3>Retrieval is decisive</h3><p>Grounding in the product's own data: accuracy 74% → 90%, unsupported claims 74% → 12% (1% in evidence-based answers).</p></div>
+        <div class="card" style="border-top:5px solid var(--blue)"><div class="badge">2</div><h3>The prompt is the second lever</h3><p>"Only from evidence" alone is too cautious (49%). Labelling general answers recovers accuracy and keeps hallucination visible.</p></div>
+        <div class="card" style="border-top:5px solid var(--purple)"><div class="badge" style="background:var(--purple-soft);color:var(--purple)">3</div><h3>The retriever type matters less</h3><p>BM25, semantic and hybrid: 88–91%, not significantly different. Hybrid wins on robustness (1.3 vs 5.3 pts).</p></div>
+        <div class="card" style="border-top:5px solid var(--orange)"><div class="badge" style="background:var(--orange-soft);color:var(--orange)">4</div><h3>Remaining errors are data problems</h3><p>Missing facts and noisy references, not retrieval failures. Richer product data is the next big win.</p></div>
+      </div>
+      <div class="notes">To conclude, four lessons. First, retrieval is decisive: grounding answers in the product's own data raised accuracy from 74 to 90 percent and cut unsupported claims dramatically. Second, the prompt is the second big lever: a strict prompt is too cautious, and labelling general answers recovers accuracy while keeping any risk visible. Third, and this answers my research question, the type of retriever matters much less than expected: all three were statistically tied, and the hybrid won on robustness. Fourth, most remaining errors come from the data, not from the model.</div>
+    </section>
+
+    <section class="slide title m6" data-section="M6 · Final Delivery" data-title="Thank you · Live demo">
+      <div class="kicker">Thank you</div>
+      <h1>Questions?<br><span style="font-size:34px;color:#b9cde0;font-weight:600">Live demo: localhost:8000</span></h1>
+      <div class="rule"></div>
+      <p class="lead">Try a question on any product, or press <strong style="color:#fff">Compare all 4 strategies</strong> to see the research question answered live.</p>
+      <p style="margin-top:28px;color:#8fb3cf;font-size:15px">Data: McAuley Lab, UC San Diego (McAuley &amp; Yang, WWW 2016; He &amp; McAuley, WWW 2016) · Models: Gemini 3.8 Flash, Gemini 3.5 Flash, gemini-embedding-001</p>
+      <div class="notes">Thank you for listening. I will now show the live demo: I will pick a product, ask a real customer question, and compare all four strategies side by side. After that, I am happy to take your questions.</div>
+    </section>

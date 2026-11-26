@@ -1,0 +1,219 @@
+    <!-- ===================== INTRO ===================== -->
+    <section class="slide title m6" data-section="Introduction" data-title="Title">
+      <div class="kicker">NLP Project · Industry Track · Final Evaluation (M1 – M6)</div>
+      <h1>Answering Amazon Customer<br>Questions with RAG</h1>
+      <div class="rule"></div>
+      <p class="lead">How do different <strong style="color:#fff">retrieval strategies</strong> affect the <strong style="color:#fff">accuracy</strong>, <strong style="color:#fff">robustness</strong> and <strong style="color:#fff">hallucination rate</strong> of a customer-support question-answering system?</p>
+      <p style="margin-top:34px; color:#cfe0ee; font-size:19px"><strong style="color:#fff">Yash Goyal</strong> &nbsp;·&nbsp; Enrollment No. 230048</p>
+      <div class="notes">Good morning everyone. I am Yash Goyal, enrollment number 230048, and my project is about answering Amazon customer questions automatically. I built a retrieval-augmented generation system, or RAG, that reads a product's description and customer reviews and then answers a shopper's question using Gemini. The research question behind it is: how do different ways of finding evidence affect how accurate, how robust and how honest the answers are? Today I will walk you through all six milestones, show you the final results, and end with a live demo.</div>
+    </section>
+
+    <section class="slide m6" data-section="Introduction" data-title="Roadmap: six milestones">
+      <div class="kicker">Overview</div>
+      <h2>Six milestones, one end-to-end system</h2>
+      <div class="grid g3 fill" style="grid-auto-rows: 1fr">
+        <div class="card" style="border-top:5px solid var(--blue)"><span class="pill blue">M1</span><h3 style="margin-top:10px">Problem &amp; business case</h3><p>Users, business objective, measurable success metrics, feasibility.</p></div>
+        <div class="card" style="border-top:5px solid var(--orange)"><span class="pill orange">M2</span><h3 style="margin-top:10px">Data preparation</h3><p>85,865 raw questions → 29,707 clean, leak-free split, knowledge base of 108,788 documents.</p></div>
+        <div class="card" style="border-top:5px solid var(--purple)"><span class="pill purple">M3</span><h3 style="margin-top:10px">Baseline &amp; candidates</h3><p>4 retrieval strategies built and compared, every run in an experiment log.</p></div>
+        <div class="card" style="border-top:5px solid var(--green)"><span class="pill green">M4</span><h3 style="margin-top:10px">Evaluation &amp; optimisation</h3><p>Improvement iterations, final test on 500 unseen questions, robustness, error analysis.</p></div>
+        <div class="card" style="border-top:5px solid var(--teal)"><span class="pill teal">M5</span><h3 style="margin-top:10px">Deployment prototype</h3><p>Web app + REST API, monitoring dashboard, failure handling, load test.</p></div>
+        <div class="card" style="border-top:5px solid var(--navy)"><span class="pill grey">M6</span><h3 style="margin-top:10px">Final delivery</h3><p>Technical report, GitHub repository, live demo, this presentation.</p></div>
+      </div>
+      <div class="notes">Here is the roadmap. The project followed the six milestones of the industry track. In M1 I defined the problem and how to measure success. In M2 I cleaned the data and built a knowledge base. In M3 I built a baseline and three candidate retrieval strategies. In M4 I improved the system step by step and evaluated it properly on unseen data. In M5 I turned it into a working web application with monitoring. And M6 is the final delivery: the report, the code repository, and this presentation with a live demo.</div>
+    </section>
+
+    <!-- ===================== M1 ===================== -->
+    <section class="slide divider m1" data-section="M1 · Problem Definition" data-title="M1: Problem definition">
+      <div class="big">M1</div>
+      <h2>Problem definition &amp; business case</h2>
+      <p class="lead">What problem are we solving, for whom, and how will we know it works?</p>
+      <div class="chips"><span class="chip">Problem brief</span><span class="chip">Users</span><span class="chip">Business objective</span><span class="chip">Success metrics</span><span class="chip">Feasibility</span></div>
+      <div class="notes">Let's start with milestone one: the problem and the business case.</div>
+    </section>
+
+    <section class="slide m1" data-section="M1 · Problem Definition" data-title="The problem">
+      <div class="kicker">M1 · Problem brief</div>
+      <h2>Shoppers ask questions, and then they wait</h2>
+      <div class="quote" style="margin-bottom:22px">"Will this case fit my Galaxy S5?" &nbsp;·&nbsp; "Does this charger work with an iPad?"</div>
+      <div class="grid g3">
+        <div class="card"><div class="badge" style="background:var(--red-soft);color:var(--red)">1</div><h3>Slow</h3><p>Answers come from other customers, whenever someone replies: hours or days.</p></div>
+        <div class="card"><div class="badge" style="background:var(--red-soft);color:var(--red)">2</div><h3>Often unanswered</h3><p>Questions on less popular products may never get a reply. The shopper leaves.</p></div>
+        <div class="card"><div class="badge" style="background:var(--red-soft);color:var(--red)">3</div><h3>Unreliable</h3><p>Volunteer answers can be vague or wrong, which leads to returns.</p></div>
+      </div>
+      <div class="callout" style="margin-top:22px">But the answer is often <strong>already on the page</strong>: in the product description or somewhere in hundreds of reviews. Nobody has time to read them all.</div>
+      <div class="notes">On Amazon, when a shopper has a question like "will this case fit my Galaxy S5", the answer comes from other customers. That is slow, many questions are never answered, and some answers are simply wrong. The key observation is that the answer is very often already there, hidden in the description or in hundreds of reviews. So the opportunity is to read that information automatically and answer instantly.</div>
+    </section>
+
+    <section class="slide m1" data-section="M1 · Problem Definition" data-title="Our solution: RAG">
+      <div class="kicker">M1 · Solution</div>
+      <h2>Look it up first, then answer: Retrieval-Augmented Generation</h2>
+      <div class="pipeline" style="margin:10px 0 14px">
+        <div class="pipe"><div class="t">Customer question</div><div class="d">"Can it charge an iPad?"<br>+ product ID</div></div>
+        <div class="arrow">→</div>
+        <div class="pipe hl"><div class="t">Retriever</div><div class="d">searches this product's description + reviews</div></div>
+        <div class="arrow">→</div>
+        <div class="pipe"><div class="t">Top 10 passages</div><div class="d">the evidence</div></div>
+        <div class="arrow">→</div>
+        <div class="pipe llm"><div class="t">Gemini 3.8 Flash</div><div class="d">answers from the evidence, cites sources</div></div>
+        <div class="arrow">→</div>
+        <div class="pipe"><div class="t">Answer</div><div class="d">or an honest "the product info doesn't say"</div></div>
+      </div>
+      <div class="grid g2" style="margin-top:14px">
+        <div class="card tint"><h3>Why not just ask the LLM?</h3><p>Without evidence, an LLM <strong>guesses</strong>. A confident wrong "yes, it fits" means a return and a lost customer. This is called <strong>hallucination</strong>.</p></div>
+        <div class="card tint"><h3>Why RAG?</h3><p>Answers are <strong>grounded</strong> in the product's own data, show their <strong>sources</strong>, and work for any product without retraining.</p></div>
+      </div>
+      <div class="notes">My solution is RAG, retrieval-augmented generation. When a question comes in, a retriever first searches that product's description and reviews and picks the most relevant passages. Then Gemini 3.8 Flash writes the answer using only that evidence, and tells me which passages it used. Why not just ask the language model directly? Because without evidence it guesses, and a confident wrong answer like "yes, it fits" leads to a return. That is hallucination, and reducing it is a central goal of my project.</div>
+    </section>
+
+    <section class="slide m1" data-section="M1 · Problem Definition" data-title="Research question: 4 strategies">
+      <div class="kicker">M1 · What we investigate</div>
+      <h2>Which way of finding evidence works best?</h2>
+      <div class="table-box">
+        <table class="t">
+          <tr><th>#</th><th>Strategy</th><th>How it finds evidence</th><th>Expected strength</th></tr>
+          <tr><td><span class="pill grey">S0</span></td><td><strong>No retrieval</strong></td><td>LLM answers from its own knowledge</td><td class="muted">reference point: how much does it make up?</td></tr>
+          <tr><td><span class="pill blue">S1</span></td><td><strong>BM25 keyword search</strong></td><td>matches exact words</td><td class="muted">model names: "S4", "iPhone 6"</td></tr>
+          <tr><td><span class="pill purple">S2</span></td><td><strong>Semantic search</strong></td><td>Gemini embeddings match meaning</td><td class="muted">"battery life" ≈ "how long does it last"</td></tr>
+          <tr><td><span class="pill orange">S3</span></td><td><strong>Hybrid</strong></td><td>BM25 + semantic, fused rankings</td><td class="muted">best of both?</td></tr>
+        </table>
+      </div>
+      <div class="grid g3" style="margin-top:20px">
+        <div class="stat blue"><div class="v" style="font-size:30px">Accuracy</div><div class="l">Is the answer right? (judged against real customer answers)</div></div>
+        <div class="stat purple"><div class="v" style="font-size:30px">Robustness</div><div class="l">Does it still work with typos, slang and rephrasing?</div></div>
+        <div class="stat orange"><div class="v" style="font-size:30px">Hallucination</div><div class="l">Does it state facts that are not supported?</div></div>
+      </div>
+      <div class="notes">This is my research question. I compare four strategies. S0 uses no retrieval at all, so it shows how much the model invents on its own. S1 is classic keyword search with BM25, good for exact model names. S2 is semantic search with embeddings, which matches meaning even with different words. And S3 is a hybrid that combines both. Every strategy is measured on the same three things: accuracy, robustness, and hallucination.</div>
+    </section>
+
+    <section class="slide m1" data-section="M1 · Problem Definition" data-title="Users, objective & metrics">
+      <div class="kicker">M1 · Users, objective, success metrics</div>
+      <h2>Who it is for, and how we measure success</h2>
+      <div class="split even" style="align-items:start">
+        <div class="grid">
+          <div class="card"><h3>👤 Shopper <span class="pill blue">primary user</span></h3><p>Fast, correct answers, and an honest "not sure" instead of a guess.</p></div>
+          <div class="card"><h3>🎧 Support agent</h3><p>A drafted answer <em>with evidence</em> to check and send.</p></div>
+          <div class="card"><h3>🏷️ Seller</h3><p>Sees which questions the listing cannot answer, and improves it.</p></div>
+          <div class="callout"><strong>Business objective:</strong> answer product questions instantly and reliably, <strong>without inventing facts</strong>, so shoppers buy with confidence and support handles fewer tickets.</div>
+        </div>
+        <div class="table-box">
+          <table class="t" style="font-size:14px">
+            <tr><th>Success metric</th><th class="num">Target</th></tr>
+            <tr><td>Yes/no accuracy <span class="muted">("always Yes" = 73%)</span></td><td class="num"><strong>≥ 80%</strong></td></tr>
+            <tr><td>Open-ended accuracy (judged)</td><td class="num"><strong>≥ 60%</strong></td></tr>
+            <tr><td>Answers with unsupported claims</td><td class="num"><strong>≤ 10%</strong></td></tr>
+            <tr><td>Robustness: accuracy drop on noisy questions</td><td class="num"><strong>≤ 5 pts</strong></td></tr>
+            <tr><td>Honest abstention when evidence is missing</td><td class="num"><strong>≥ 50%</strong></td></tr>
+            <tr><td>Evidence recall (retrieval)</td><td class="num"><strong>≥ 70%</strong></td></tr>
+            <tr><td>Evidence-based coverage</td><td class="num"><strong>≥ 70%</strong></td></tr>
+            <tr><td>Response time (95th percentile)</td><td class="num"><strong>≤ 5 s</strong></td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="notes">My main user is the shopper, who wants a fast and correct answer, and an honest "not sure" rather than a guess. Support agents and sellers benefit as well. The business objective is instant, reliable answers without inventing facts. Before building anything, I fixed measurable targets: for example at least 80 percent yes/no accuracy, at most 10 percent of answers with unsupported claims, at most a 5 point drop on noisy questions, and a response time under 5 seconds. I will come back to this table at the end and check every target honestly.</div>
+    </section>
+
+    <section class="slide m1" data-section="M1 · Problem Definition" data-title="Feasibility">
+      <div class="kicker">M1 · Feasibility analysis</div>
+      <h2>Feasible: data, models and compute were all in place</h2>
+      <div class="grid g4">
+        <div class="stat green"><div class="v" style="font-size:26px">✓ Data</div><div class="l">Public Amazon Q&amp;A dataset (UC San Diego) with real reference answers</div></div>
+        <div class="stat green"><div class="v" style="font-size:26px">✓ Models</div><div class="l">Gemini 3.8 Flash (answers) and 3.5 Flash (judge), API tested</div></div>
+        <div class="stat green"><div class="v" style="font-size:26px">✓ Compute</div><div class="l">Retrieval is light; embeddings via the Gemini API, no GPU needed</div></div>
+        <div class="stat green"><div class="v" style="font-size:26px">✓ Cost</div><div class="l">Fixed samples (200 dev, 500 test) + response cache keep API use small</div></div>
+      </div>
+      <div class="table-box" style="margin-top:20px">
+        <table class="t">
+          <tr><th>Risk</th><th>Mitigation</th></tr>
+          <tr><td>Community answers can be wrong</td><td class="muted">Judge checks "consistent with", not exact match; judge validated against objective labels</td></tr>
+          <tr><td>LLM-as-judge could be biased</td><td class="muted">A different model judges (3.5 judges 3.8), fixed prompt, blind to the strategy</td></tr>
+          <tr><td>API limits and outages</td><td class="muted">Disk cache, retries with back-off, graceful fallback in the app</td></tr>
+          <tr><td>Personal data in reviews</td><td class="muted">Reviewer IDs dropped, emails and phone numbers masked before anything is sent</td></tr>
+        </table>
+      </div>
+      <div class="notes">I also checked feasibility up front. The data is public and has real reference answers. Both Gemini models were tested with my API key. Nothing needs a GPU, because even the embeddings come from the Gemini API. And by using fixed samples and caching every response, the cost stays small. The table shows the main risks and how I handled each one, for example that the judge is a different model from the one being judged.</div>
+    </section>
+
+    <!-- ===================== M2 ===================== -->
+    <section class="slide divider m2" data-section="M2 · Data Preparation" data-title="M2: Data preparation">
+      <div class="big">M2</div>
+      <h2>Data understanding &amp; preparation</h2>
+      <p class="lead">A documented, clean, leak-free dataset, and a knowledge base to search.</p>
+      <div class="chips"><span class="chip">Data card</span><span class="chip">Exploratory analysis</span><span class="chip">Cleaning</span><span class="chip">Statistics &amp; split</span><span class="chip">Privacy</span></div>
+      <div class="notes">Milestone two was about the data.</div>
+    </section>
+
+    <section class="slide m2" data-section="M2 · Data Preparation" data-title="Dataset & cleaning">
+      <div class="kicker">M2 · Data &amp; cleaning</div>
+      <h2>Three linked files, cleaned from 85,865 to 29,707 questions</h2>
+      <div class="split" style="align-items:start">
+        <div class="table-box">
+          <table class="t" style="font-size:14px">
+            <tr><th>Raw file (McAuley Lab, UCSD)</th><th class="num">Size</th><th>Used as</th></tr>
+            <tr><td><strong>Questions &amp; answers</strong><br><span class="muted tiny">question, answer, type, product ID</span></td><td class="num">85,865</td><td><span class="pill blue">questions + reference answers</span></td></tr>
+            <tr><td><strong>Product metadata</strong><br><span class="muted tiny">title, brand, price, description</span></td><td class="num">10,407 asked about</td><td><span class="pill orange">knowledge base</span></td></tr>
+            <tr><td><strong>Reviews (5-core)</strong><br><span class="muted tiny">rating, summary, text</span></td><td class="num">194,439</td><td><span class="pill orange">knowledge base</span></td></tr>
+          </table>
+          <p class="tiny muted" style="padding:8px 12px 4px">Category: Cell Phones &amp; Accessories · linked by product ID (ASIN)</p>
+        </div>
+        <div class="bars" style="margin-top:6px">
+          <div class="bar-row" style="grid-template-columns: 170px minmax(0,1fr) 60px"><span>Raw</span><div class="bar-track"><div class="bar-fill grey" style="width:100%"></div></div><span class="bar-val">85,865</span></div>
+          <div class="bar-row" style="grid-template-columns: 170px minmax(0,1fr) 60px"><span>− empty</span><div class="bar-track"><div class="bar-fill grey" style="width:99.99%"></div></div><span class="bar-val">85,859</span></div>
+          <div class="bar-row" style="grid-template-columns: 170px minmax(0,1fr) 60px"><span>− 6,391 duplicates</span><div class="bar-track"><div class="bar-fill grey" style="width:92.5%"></div></div><span class="bar-val">79,468</span></div>
+          <div class="bar-row" style="grid-template-columns: 170px minmax(0,1fr) 60px"><span>− 747 non-answers</span><div class="bar-track"><div class="bar-fill grey" style="width:91.7%"></div></div><span class="bar-val">78,721</span></div>
+          <div class="bar-row" style="grid-template-columns: 170px minmax(0,1fr) 60px"><span><strong>Keep RAG-ready</strong></span><div class="bar-track"><div class="bar-fill orange" style="width:34.6%"></div></div><span class="bar-val">29,707</span></div>
+          <p class="small muted" style="margin-top:8px">RAG-ready = the product has a product page <strong>and</strong> reviews, so there is evidence to search. 3,614 products.</p>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:18px">Text cleaning on every field: HTML entities decoded, tags stripped, whitespace normalised. Non-answers like <em>"Sorry, not sure"</em> removed, since they cannot serve as reference answers.</div>
+      <div class="notes">I used three public files from the UC San Diego Amazon datasets, for the Cell Phones and Accessories category: the questions with their community answers, the product metadata, and the customer reviews, all linked by the product ID. I cleaned the text, removed empty rows, about 6,400 duplicate questions, and about 750 non-answers like "sorry, not sure". The biggest cut was deliberate: I kept only products that have both a product page and reviews, because RAG needs evidence to search. That leaves 29,707 questions on 3,614 products.</div>
+    </section>
+
+    <section class="slide m2" data-section="M2 · Data Preparation" data-title="What the data tells us">
+      <div class="kicker">M2 · Exploratory &amp; statistical analysis</div>
+      <h2>Three findings that shaped the whole project</h2>
+      <div class="grid fill" style="grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 12px">
+        <div class="card" style="display:grid; grid-template-columns: 150px minmax(0, 1fr) 380px; gap: 20px; align-items: center; padding: 10px 18px">
+          <div class="stat" style="border:0;padding:0"><div class="v" style="color:var(--orange)">73%</div></div>
+          <div><h3>"Always Yes" is already right 73% of the time</h3><p>58% of questions are yes/no, and of the clear answers 73% are "Yes". That is the <strong>trivial baseline to beat</strong>.</p></div>
+          <img src="{{img:../../M2_Data_Preparation/figures/1_question_types.png}}" style="width:100%;max-height:150px;object-fit:contain">
+        </div>
+        <div class="card" style="display:grid; grid-template-columns: 150px minmax(0, 1fr) 380px; gap: 20px; align-items: center; padding: 10px 18px">
+          <div class="stat" style="border:0;padding:0"><div class="v" style="color:var(--orange);font-size:32px">fit · work</div></div>
+          <div><h3>Customers ask about compatibility</h3><p>Top words: <em>work, phone, case, fit, iphone, galaxy</em>. Exact model names favour keyword search; loose phrasing favours semantic search.</p></div>
+          <img src="{{img:../../M2_Data_Preparation/figures/2_question_words.png}}" style="width:100%;max-height:150px;object-fit:contain">
+        </div>
+        <div class="card" style="display:grid; grid-template-columns: 150px minmax(0, 1fr) 380px; gap: 20px; align-items: center; padding: 10px 18px">
+          <div class="stat" style="border:0;padding:0"><div class="v" style="color:var(--orange);font-size:32px">62% / 10%</div></div>
+          <div><h3>Is the answer in the product's text?</h3><p>For 62% of answers, at least half their words appear in the description or reviews. For 10%, almost none: our <strong>"unanswerable" test set</strong>.</p></div>
+          <img src="{{img:../../M2_Data_Preparation/figures/5_answer_in_kb.png}}" style="width:100%;max-height:150px;object-fit:contain">
+        </div>
+      </div>
+      <div class="notes">The analysis gave me three findings that shaped everything afterwards. First, most questions are yes/no, and among clear answers 73 percent are "yes", so a dumb model that always says yes already scores 73 percent. That became my trivial baseline. Second, customers mostly ask about compatibility, often naming exact models, which is why I compare keyword search with semantic search. Third, I estimated how often the answer is actually in the product's text: for 62 percent mostly yes, but for 10 percent almost not at all. Those 10 percent became my test set for honest abstention.</div>
+    </section>
+
+    <section class="slide m2" data-section="M2 · Data Preparation" data-title="Knowledge base, split & privacy">
+      <div class="kicker">M2 · Knowledge base, split, privacy</div>
+      <h2>Leak-free by design</h2>
+      <div class="grid g3" style="grid-auto-rows:1fr">
+        <div class="card">
+          <h3>📚 Knowledge base</h3>
+          <div class="stat" style="border:0;padding:4px 0"><div class="v" style="font-size:32px">108,788</div><div class="l">documents: 3,614 product pages + 105,174 reviews</div></div>
+          <p style="margin-top:6px">Split into <strong>163,371 passages</strong> of ~120 words for retrieval. The community answers are <strong>never</strong> in the knowledge base: they are the answer key.</p>
+        </div>
+        <div class="card">
+          <h3>✂️ Train / validation / test</h3>
+          <table class="t" style="font-size:14px;margin:4px 0">
+            <tr><td>Train</td><td class="num">20,859</td></tr>
+            <tr><td>Validation</td><td class="num">4,490</td></tr>
+            <tr><td>Test</td><td class="num">4,358</td></tr>
+          </table>
+          <p>Split <strong>by product</strong>, so no product appears in two splits. Chi-square test: splits balanced (p = 0.32).</p>
+        </div>
+        <div class="card">
+          <h3>🔒 Privacy</h3>
+          <p>Reviewer names and IDs <strong>dropped</strong>.<br>132 emails and 73 phone numbers found inside text and <strong>masked</strong>.<br>The app also masks personal data before logging a question.<br>The API key stays in <code>.env</code>, never in Git.</p>
+        </div>
+      </div>
+      <div class="callout" style="margin-top:18px">Rule we followed throughout: <strong>tune on validation, report on test</strong>. The test questions were used exactly once, for the final numbers in M4.</div>
+      <div class="notes">Finally for M2: the knowledge base has about 109 thousand documents, which I split into 163 thousand short passages for search. Very important, the community answers are never put in the knowledge base, because they are what I grade against. I split the questions by product, not by row, so the same product never appears in both training and test, and a chi-square test confirmed the splits are balanced. For privacy, I dropped reviewer identities and masked emails and phone numbers. And I followed one rule throughout: tune on validation, and touch the test set only once, for the final numbers.</div>
+    </section>

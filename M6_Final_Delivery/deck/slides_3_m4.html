@@ -1,0 +1,170 @@
+    <!-- ===================== M4 ===================== -->
+    <section class="slide divider m4" data-section="M4 · Evaluation & Optimisation" data-title="M4: Evaluation & optimisation">
+      <div class="big">M4</div>
+      <h2>Evaluation &amp; optimisation</h2>
+      <p class="lead">Improve step by step on validation data, then test once on 500 unseen questions.</p>
+      <div class="chips"><span class="chip">Improvement iterations</span><span class="chip">Model optimisation</span><span class="chip">Final evaluation</span><span class="chip">Robustness</span><span class="chip">Error analysis</span></div>
+      <div class="notes">Milestone four: evaluation and optimisation.</div>
+    </section>
+
+    <section class="slide m4" data-section="M4 · Evaluation & Optimisation" data-title="Improvement iterations">
+      <div class="kicker">M4 · Improvement iterations (dev set, S3 hybrid, one change at a time)</div>
+      <h2>From 34% to 83% judged accuracy in four steps</h2>
+      <div class="split wide-left">
+        <div class="table-box">
+          <table class="t" style="font-size:15px">
+            <tr><th>#</th><th>Change</th><th class="num">Accuracy</th><th class="num">Unsupp.</th><th class="num">p95</th><th>Decision</th></tr>
+            <tr><td>0</td><td>M3 setup (prompt v1, k = 5)</td><td class="num">34%</td><td class="num">0.5%</td><td class="num">5.2 s</td><td><span class="pill grey">start</span></td></tr>
+            <tr><td>1</td><td>Prompt v2: use indirect review evidence</td><td class="num">41%</td><td class="num">2%</td><td class="num">5.1 s</td><td><span class="pill green">keep</span></td></tr>
+            <tr><td>2</td><td>k = 10 passages</td><td class="num">46%</td><td class="num">0.5%</td><td class="num">3.7 s</td><td><span class="pill green">keep</span></td></tr>
+            <tr><td>3</td><td>k = 20 passages</td><td class="num">49%</td><td class="num">0%</td><td class="num">4.1 s</td><td><span class="pill red">+50% tokens</span></td></tr>
+            <tr class="best"><td>4</td><td>Prompt v3: labelled general answers</td><td class="num">83%</td><td class="num">13.5%</td><td class="num">5.4 s</td><td><span class="pill green">keep</span></td></tr>
+            <tr><td>5</td><td>Thinking level "high" (model optimisation)</td><td class="num">82.5%</td><td class="num">23.5%</td><td class="num">34.0 s</td><td><span class="pill red">reject</span></td></tr>
+            <tr><td>6</td><td>Chunk size 60 / 120 / 250 words</td><td colspan="3" class="num tiny muted">60 words +3 pts recall</td><td><span class="pill grey">keep 120</span></td></tr>
+          </table>
+        </div>
+        <div class="grid">
+          <div class="card tint"><h3>Biggest lever: the prompt</h3><p>v1 refused whenever the evidence was not explicit. v2 reads indirect hints ("fits my S4 perfectly"); v3 still helps when the data is silent, but <strong>labels it</strong>.</p></div>
+          <div class="card tint"><h3>Model optimisation</h3><p>"High" thinking: <strong>20× more output tokens</strong>, p95 of 34 s, some requests timed out, and <em>no</em> accuracy gain. We keep "low": faster and cheaper.</p></div>
+        </div>
+      </div>
+      <div class="notes">In M4 I improved the system one change at a time on the development set. Changing the prompt so that the model uses indirect evidence from reviews helped. Going from five to ten passages helped again and was even faster. Twenty passages gave little extra for fifty percent more tokens, so I stayed at ten. The big jump came from prompt v3: when the product data is silent, the model may still help, but it must clearly say "the product information doesn't say, but". That took accuracy to 83 percent. I also tried a model optimisation, the high thinking level: it used twenty times more output tokens, was far slower, some requests even timed out, and it was not more accurate, so I rejected it.</div>
+    </section>
+
+    <section class="slide m4" data-section="M4 · Evaluation & Optimisation" data-title="Three kinds of answers">
+      <div class="kicker">M4 · Design decision behind prompt v3</div>
+      <h2>Every reply says how much you can trust it</h2>
+      <div class="grid g3 big-cards" style="grid-auto-rows:1fr">
+        <div class="answer-kind" style="border-top:5px solid var(--green)"><span class="tag" style="background:var(--green-soft);color:var(--green)">✓ Based on product info &amp; reviews</span>
+          <p style="margin:6px 0 10px"><em>"Yes, it can charge an iPad, according to the description and several customers, though a couple of reviewers said it lacked power for theirs."</em></p>
+          <p class="muted">42% of test answers · <strong style="color:var(--green)">1% contain an unsupported claim</strong> · cites its sources</p></div>
+        <div class="answer-kind" style="border-top:5px solid var(--orange)"><span class="tag" style="background:var(--orange-soft);color:var(--orange)">⚠ General guidance, labelled</span>
+          <p style="margin:6px 0 10px"><em>"The product information doesn't say, but it is listed as an unlocked GSM phone, which generally works with GSM carriers..."</em></p>
+          <p class="muted">57% of test answers · 20% contain an unsupported claim, but the shopper is <strong>told</strong> it is not confirmed</p></div>
+        <div class="answer-kind" style="border-top:5px solid #b5bfc8"><span class="tag" style="background:var(--grey-soft);color:var(--muted)">Not sure</span>
+          <p style="margin:6px 0 10px"><em>"I'm not sure, the product information doesn't cover shipping times."</em></p>
+          <p class="muted">~1% of test answers · used when there is nothing useful to say</p></div>
+      </div>
+      <div class="callout">This turns hallucination from a hidden risk into a <strong>visible label</strong>: the app shows a green badge only when the answer is backed by the product's own data.</div>
+      <div class="notes">This slide explains the key design decision. Every reply now comes in one of three kinds. A green, evidence-based answer, which cites its sources: only one percent of these contain any unsupported claim. A clearly labelled general answer, for when the product data simply does not contain the information: these are less reliable, about one in five contains an unsupported detail, but the shopper is told up front that it is not confirmed. And an honest "not sure". So hallucination is no longer hidden: the app only shows the green badge when the answer is backed by the product's own data.</div>
+    </section>
+
+    <section class="slide m4" data-section="M4 · Evaluation & Optimisation" data-title="Final test results">
+      <div class="kicker">M4 · Final evaluation · 500 unseen test questions · k = 10 · prompt v3</div>
+      <h2>Retrieval: +16 points accuracy, 6× fewer unsupported claims</h2>
+      <div class="split" style="grid-template-columns: minmax(0,1.35fr) minmax(0,1fr)">
+        <div class="table-box">
+          <table class="t" style="font-size:15px">
+            <tr><th>Strategy</th><th class="num">Judged accuracy</th><th class="num">Unsupported claims</th><th class="num">Evidence-based</th><th class="num">p95</th></tr>
+            <tr><td>S0 No retrieval</td><td class="num">74% <span class="tiny muted">(70–78)</span></td><td class="num" style="color:var(--red);font-weight:700">74%</td><td class="num">82%*</td><td class="num">4.9 s</td></tr>
+            <tr><td>S1 BM25</td><td class="num">88% <span class="tiny muted">(86–91)</span></td><td class="num">12%</td><td class="num">40%</td><td class="num">4.3 s</td></tr>
+            <tr><td>S2 Semantic</td><td class="num">91% <span class="tiny muted">(88–93)</span></td><td class="num">10%</td><td class="num">42%</td><td class="num">4.7 s</td></tr>
+            <tr class="best"><td>S3 Hybrid (final)</td><td class="num">90% <span class="tiny muted">(87–92)</span></td><td class="num">12%</td><td class="num">42%</td><td class="num">7.1 s</td></tr>
+            <tr><td>S3 strict (prompt v2)</td><td class="num">49% <span class="tiny muted">(45–54)</span></td><td class="num">0%</td><td class="num">44%</td><td class="num">7.7 s</td></tr>
+          </table>
+          <p class="tiny muted" style="padding:6px 12px">Brackets: 95% bootstrap confidence interval. *S0 "answers" without any evidence. p95 measured with 8 parallel requests.</p>
+        </div>
+        <div class="grid">
+          <div class="stat green"><div class="v">74% → 90%</div><div class="l">judged accuracy, no retrieval vs hybrid RAG</div></div>
+          <div class="stat orange"><div class="v">74% → 12%</div><div class="l">answers with unsupported claims (1% among evidence-based answers)</div></div>
+          <div class="stat"><div class="v" style="color:var(--ink);font-size:30px">p &lt; 0.0001</div><div class="l">McNemar test, S3 vs S0 (98 vs 20 discordant questions)</div></div>
+        </div>
+      </div>
+      <div class="notes">These are the final results on 500 test questions that I had never touched before. Without retrieval, Gemini is right 74 percent of the time, but 74 percent of its answers contain unsupported claims. With hybrid retrieval and my final prompt, judged accuracy rises to 90 percent, and unsupported claims fall to 12 percent, and to just one percent among the evidence-based answers. A paired McNemar test shows this improvement is highly significant. The strict prompt is the most cautious option: zero unsupported claims, but only 49 percent accuracy, which shows the trade-off clearly.</div>
+    </section>
+
+    <section class="slide m4" data-section="M4 · Evaluation & Optimisation" data-title="Answer to the research question">
+      <div class="kicker">M4 · What actually matters</div>
+      <h2>Using evidence matters far more than which retriever finds it</h2>
+      <div class="split even">
+        <div class="table-box">
+          <table class="t">
+            <tr><th>S3 hybrid vs</th><th class="num">S3 right, other wrong</th><th class="num">Other right, S3 wrong</th><th class="num">p-value</th></tr>
+            <tr><td>S0 No retrieval</td><td class="num">98</td><td class="num">20</td><td class="num"><strong>&lt; 0.0001</strong></td></tr>
+            <tr><td>S3 strict prompt</td><td class="num">208</td><td class="num">6</td><td class="num"><strong>&lt; 0.0001</strong></td></tr>
+            <tr><td>S1 BM25</td><td class="num">29</td><td class="num">23</td><td class="num">0.49</td></tr>
+            <tr><td>S2 Semantic</td><td class="num">17</td><td class="num">22</td><td class="num">0.52</td></tr>
+          </table>
+          <p class="tiny muted" style="padding:6px 12px">McNemar test (paired, same 500 questions)</p>
+        </div>
+        <div class="grid">
+          <div class="card" style="border-left:5px solid var(--green)"><h3>Significant</h3><p>Retrieval vs none, and good prompt vs strict prompt: <strong>large, real differences</strong>.</p></div>
+          <div class="card" style="border-left:5px solid #b5bfc8"><h3>Not significant</h3><p>BM25 vs semantic vs hybrid: once good evidence reaches a good prompt, the retrievers perform <strong>about equally</strong> (88–91%).</p></div>
+          <div class="callout small">We still choose <strong>S3 hybrid</strong>: the most robust to rewritten questions (next slide) and the best evidence recall in M3.</div>
+        </div>
+      </div>
+      <div class="notes">So what is the answer to my research question? I compared every strategy question by question with a McNemar test. Retrieval versus no retrieval is a large and highly significant difference, and so is the choice of prompt. But between BM25, semantic and hybrid search, the differences are not significant. Once good evidence reaches a good prompt, the three retrievers perform about equally, between 88 and 91 percent. I still chose the hybrid, because it is the most robust to rewritten questions, as the next slide shows, and it had the best evidence recall in M3.</div>
+    </section>
+
+    <section class="slide m4" data-section="M4 · Evaluation & Optimisation" data-title="Robustness & honest abstention">
+      <div class="kicker">M4 · Robustness testing (150 test questions × 3 rewrites) and abstention</div>
+      <h2>Robust to typos, slang and paraphrases</h2>
+      <div class="split">
+        <div class="grid">
+          <div class="table-box">
+            <table class="t" style="font-size:15px">
+              <tr><th>Accuracy</th><th class="num">Original</th><th class="num">Typos</th><th class="num">Casual</th><th class="num">Paraphrase</th><th class="num">Worst drop</th></tr>
+              <tr><td>S0 None</td><td class="num">70%</td><td class="num">71%</td><td class="num">75%</td><td class="num">69%</td><td class="num">1.3 pts</td></tr>
+              <tr><td>S1 BM25</td><td class="num">87%</td><td class="num">86%</td><td class="num">89%</td><td class="num">87%</td><td class="num">0.7 pts</td></tr>
+              <tr><td>S2 Semantic</td><td class="num">89%</td><td class="num">89%</td><td class="num">93%</td><td class="num">84%</td><td class="num" style="color:var(--red);font-weight:700">5.3 pts</td></tr>
+              <tr class="best"><td>S3 Hybrid</td><td class="num">89%</td><td class="num">88%</td><td class="num">89%</td><td class="num">89%</td><td class="num">1.3 pts</td></tr>
+            </table>
+          </div>
+          <p class="small muted" style="margin:0"><code>Will this charger work with S3 battery</code> → <code>Wll ths charger work wth S3 battery</code> → <code>will this charger work w/ s3 battery</code> → <code>Is an S3 battery compatible with this charger?</code></p>
+        </div>
+        <div class="grid">
+          <div class="stat green"><div class="v">1.3 pts</div><div class="l">worst accuracy drop for S3 (target ≤ 5). Semantic-only fails the target on paraphrases.</div></div>
+          <div class="stat green"><div class="v">72%</div><div class="l">honest abstention on 150 <strong>unanswerable</strong> questions (not sure or labelled), vs 28% for no retrieval. Target ≥ 50%.</div></div>
+        </div>
+      </div>
+      <div class="notes">For robustness I rewrote 150 test questions three ways: with typos, in casual text-message style, and as paraphrases generated by Gemini 3.5 Flash. The hybrid lost at most 1.3 points, well within my 5 point target. Semantic search alone dropped 5.3 points on paraphrases, which is exactly why the hybrid is the safer choice. I also tested 150 questions whose answer is not in the product data: the hybrid system was honest on 72 percent of them, either saying it is not sure or clearly labelling a general answer, while the model without retrieval presented a guess as fact on 72 percent.</div>
+    </section>
+
+    <section class="slide m4" data-section="M4 · Evaluation & Optimisation" data-title="Error analysis">
+      <div class="kicker">M4 · Error analysis (S3, test set)</div>
+      <h2>Most remaining errors come from the data, not the model</h2>
+      <div class="split">
+        <figure><img src="{{img:../../M4_Evaluation_Optimization/figures/4_error_categories.png}}"><figcaption>Cause of each answer that was not fully correct, as named by the judge (194 of 500)</figcaption></figure>
+        <div class="grid">
+          <div class="card"><h3>1 · Evidence missing (43%)</h3><p>The product page and reviews simply don't contain the fact (dimensions, carriers, shipping). Better retrieval cannot fix this; richer product data can.</p></div>
+          <div class="card"><h3>2 · Reference disagrees (38%)</h3><p>The answer follows the evidence, but the community answer says otherwise, e.g. "does it protect the screen?" → reviews: raised bevel, yes; reference: "No".</p></div>
+          <div class="card"><h3>3 · Outside knowledge (14%)</h3><p>Mostly in the labelled general answers, where the model adds general facts.</p></div>
+        </div>
+      </div>
+      <div class="notes">I also analysed every answer that was not fully correct. The biggest group, 43 percent, is missing evidence: the product data simply does not contain the fact, like exact dimensions or carrier support. A better retriever cannot fix that; richer product data could. The second group, 38 percent, is disagreement with the reference: my answer follows the reviews, but the community answer says something else. For example, for "does it protect the screen?", the reviews mention a raised bevel, while the reference just says "No". The third group is outside knowledge, mostly inside the labelled general answers.</div>
+    </section>
+
+    <section class="slide m4" data-section="M4 · Evaluation & Optimisation" data-title="Can we trust the judge? Yes/no">
+      <div class="kicker">M4 · Honest checks</div>
+      <h2>Checking the judge, and our weak spot: strict yes/no</h2>
+      <div class="split even" style="align-items:start">
+        <div class="grid">
+          <div class="stat"><div class="v">86.7%</div><div class="l">agreement between the judge and the objective yes/no label (519 answers)</div></div>
+          <div class="card"><h3>Judge validation</h3><p>When the answer matches the label, the judge almost never calls it wrong (4 of 406). It is <strong>lenient</strong> on answers that disagree with the label, so judged accuracy is an <strong>upper bound</strong>. A 100-answer human spot-check sheet is included.</p></div>
+        </div>
+        <div class="grid">
+          <div class="stat orange"><div class="v">77% vs 78%</div><div class="l">S3 accuracy when it commits to yes/no, vs "Always Yes" on this sample</div></div>
+          <div class="card"><h3>Strict yes/no target missed</h3><p>On automatic Y/N labels, RAG does <strong>not</strong> beat "Always Yes", and declines to commit on ~22%. The judge, reading the full reference, rates 90% of yes/no answers correct: many automatic labels are noisy ("probably", "mine did, but..."). We report both numbers.</p></div>
+        </div>
+      </div>
+      <div class="notes">I also checked my own measuring tools. On clear yes/no questions there is an objective label, and the judge agrees with it 87 percent of the time. It almost never calls a matching answer wrong, but it is lenient on answers that disagree with the label, so I treat judged accuracy as an upper bound, and I provide a sheet for a human spot-check. And I want to be transparent about my weak spot: on the strict automatic yes/no labels, my system is right 77 percent of the time when it commits, which does not beat "always yes" at 78 percent. Part of this is noisy labels, but it is a target I did not meet.</div>
+    </section>
+
+    <section class="slide m4" data-section="M4 · Evaluation & Optimisation" data-title="Scorecard vs M1 targets">
+      <div class="kicker">M4 · Results against the success metrics fixed in M1</div>
+      <h2>Scorecard: 3 met, 2 narrowly missed, 3 missed (and why)</h2>
+      <div class="table-box">
+        <table class="t" style="font-size:15.5px">
+          <tr><th>Metric</th><th class="num">Target</th><th class="num">Final (S3)</th><th></th><th>Comment</th></tr>
+          <tr><td>Open-ended accuracy (judged)</td><td class="num">≥ 60%</td><td class="num"><strong>89%</strong></td><td><span class="check">✓</span></td><td class="muted small">far above target (upper bound, see judge check)</td></tr>
+          <tr><td>Robustness: worst drop</td><td class="num">≤ 5 pts</td><td class="num"><strong>1.3 pts</strong></td><td><span class="check">✓</span></td><td class="muted small">typos, casual writing and paraphrases</td></tr>
+          <tr><td>Honest abstention (unanswerable)</td><td class="num">≥ 50%</td><td class="num"><strong>72%</strong></td><td><span class="check">✓</span></td><td class="muted small">no retrieval: 28%</td></tr>
+          <tr><td>Unsupported claims (all answers)</td><td class="num">≤ 10%</td><td class="num"><strong>12%</strong></td><td><span class="cross">≈</span></td><td class="muted small">narrowly missed; 1% in evidence-based answers, the rest in labelled general answers</td></tr>
+          <tr><td>Response time p95 (deployed API, 1 user)</td><td class="num">≤ 5 s</td><td class="num"><strong>5.8 s</strong></td><td><span class="cross">≈</span></td><td class="muted small">narrowly missed; median 3.6 s; tail is Gemini latency (M5)</td></tr>
+          <tr><td>Yes/no accuracy (strict labels)</td><td class="num">≥ 80%</td><td class="num"><strong>60%</strong></td><td><span class="cross">✗</span></td><td class="muted small">77% when committing; noisy automatic labels; judge: 90%</td></tr>
+          <tr><td>Evidence-based coverage</td><td class="num">≥ 70%</td><td class="num"><strong>42%</strong></td><td><span class="cross">✗</span></td><td class="muted small">+57% labelled general: much info is not in the data</td></tr>
+          <tr><td>Evidence recall @10 (word overlap)</td><td class="num">≥ 70%</td><td class="num"><strong>63%</strong></td><td><span class="cross">✗</span></td><td class="muted small">proxy underestimates: accuracy stays 89% when it "misses"</td></tr>
+        </table>
+      </div>
+      <div class="notes">Here is the honest scorecard against the targets I set in M1, before building anything. I met three clearly: open-ended accuracy at 89 percent, robustness with a drop of only 1.3 points, and honest abstention at 72 percent. Two I narrowly missed: unsupported claims are 12 percent instead of 10, but only 1 percent in evidence-based answers; and the 95th-percentile response time is 5.8 seconds instead of 5, measured on the deployed system in M5. Three I missed, each with a clear explanation: strict yes/no accuracy suffers from noisy automatic labels; evidence-based coverage is limited because much of the information simply is not in the product data; and the word-overlap recall metric underestimates what retrieval actually finds.</div>
+    </section>

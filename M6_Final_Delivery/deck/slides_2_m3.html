@@ -1,0 +1,112 @@
+    <!-- ===================== M3 ===================== -->
+    <section class="slide divider m3" data-section="M3 · Model Development" data-title="M3: Model development">
+      <div class="big">M3</div>
+      <h2>Baseline &amp; model development</h2>
+      <p class="lead">A working baseline, three candidate approaches, version-controlled code and an experiment log.</p>
+      <div class="chips"><span class="chip">Baseline model</span><span class="chip">Candidate approaches</span><span class="chip">Version control</span><span class="chip">Experiment log</span></div>
+      <div class="notes">Milestone three: building the system.</div>
+    </section>
+
+    <section class="slide m3" data-section="M3 · Model Development" data-title="System architecture">
+      <div class="kicker">M3 · Implementation</div>
+      <h2>One Python package, used by notebooks, the CLI and the web app</h2>
+      <div class="split wide-left" style="align-items:start">
+        <div class="mono-box"><span class="k">ragqa/</span>
+  config.py       <span class="c"># every setting + the final configuration</span>
+  data.py         <span class="c"># loads M2 output, splits text into passages</span>
+  retrievers.py   <span class="c"># S0 none · S1 BM25 · S2 semantic · S3 hybrid</span>
+  embeddings.py   <span class="c"># Gemini embedding API, cached on disk</span>
+  llm.py          <span class="c"># Gemini client: retries, JSON output, cache</span>
+  prompts.py      <span class="c"># versioned prompts v1 / v2 / v3 + judge</span>
+  pipeline.py     <span class="c"># retrieve → answer, with failure fallback</span>
+  judge.py        <span class="c"># Gemini 3.5 Flash grades the answers</span>
+  perturb.py      <span class="c"># typos / casual / paraphrase (robustness)</span>
+  evaluate.py     <span class="c"># metrics + experiment runner + log</span>
+<span class="k">app/</span>              <span class="c"># FastAPI web app + monitoring (M5)</span>
+<span class="k">tests/</span>            <span class="c"># 12 unit tests, no API needed</span>
+<span class="k">experiments/</span>      <span class="c"># experiment_log.csv + per-question outputs</span></div>
+        <div class="grid">
+          <div class="card tint"><h3>Per-product search</h3><p>The shopper is on one product page, so we search only that product's passages (median ~15 reviews + its description).</p></div>
+          <div class="card tint"><h3>Structured answers</h3><p>Gemini returns JSON: <code>answer</code>, <code>yes_no</code>, <code>not_sure</code> and the <code>sources</code> it used.</p></div>
+          <div class="card tint"><h3>Version-controlled</h3><p>Git history from M1 to M6; every experiment logs the commit it ran on.</p></div>
+        </div>
+      </div>
+      <div class="notes">All the logic lives in one Python package called ragqa, which the notebooks, the command line tool and the web app all share. Each file has one job: the retrievers, the Gemini client with retries and caching, the versioned prompts, the judge, the robustness perturbations, and the evaluation code. Two design decisions matter. First, I search only the passages of the product the shopper is looking at. Second, Gemini returns structured JSON, including whether it is sure and which passages it used. Everything is in Git, and every experiment records the commit it ran on.</div>
+    </section>
+
+    <section class="slide m3" data-section="M3 · Model Development" data-title="How the retrievers work">
+      <div class="kicker">M3 · Candidate approaches</div>
+      <h2>Three ways to find the right passages</h2>
+      <div class="grid g3 fill" style="grid-auto-rows:1fr">
+        <div class="card"><span class="pill blue">S1 · BM25</span><h3 style="margin-top:10px">Keyword match</h3>
+          <p>Scores a passage higher when it contains the question's words, especially <strong>rare</strong> ones (like "S4"), and not just because it is long.</p>
+          <p style="margin-top:10px"><code>"fit galaxy s4"</code> → passages that literally say "s4".</p>
+          <p style="margin-top:10px" class="tiny">Library: rank-bm25 · runs locally in milliseconds</p></div>
+        <div class="card"><span class="pill purple">S2 · Semantic</span><h3 style="margin-top:10px">Meaning match</h3>
+          <p>Every passage and question becomes a vector (Gemini <code>gemini-embedding-001</code>, 768 numbers). Passages pointing in a similar direction mean similar things.</p>
+          <p style="margin-top:10px"><code>"battery life"</code> ≈ <code>"lasts two days"</code></p>
+          <p style="margin-top:10px" class="tiny">Embeddings computed by the API, cached on disk</p></div>
+        <div class="card"><span class="pill orange">S3 · Hybrid</span><h3 style="margin-top:10px">Best of both (RRF)</h3>
+          <p><strong>Reciprocal Rank Fusion:</strong> each passage gets 1/(60 + rank) from BM25 plus 1/(60 + rank) from semantic search. Ranked high by either → near the top.</p>
+          <p style="margin-top:10px">No weights to tune; robust to different score scales.</p></div>
+      </div>
+      <div class="callout" style="margin-top:16px">S0 is the reference point: no evidence at all, Gemini answers from what it already knows (it only sees the product title).</div>
+      <div class="notes">Here is how the three retrievers work. BM25 is keyword search: passages that contain the question's words score higher, especially rare words like a model number. Semantic search turns every passage and every question into a vector using Gemini's embedding model, so passages with similar meaning are found even if they use different words. The hybrid combines both with Reciprocal Rank Fusion: a passage gets points for being ranked high by either method, so it does not matter that the two scores are on different scales. And S0, my reference, gets no evidence at all.</div>
+    </section>
+
+    <section class="slide m3" data-section="M3 · Model Development" data-title="How we evaluate">
+      <div class="kicker">M3 · Experimental setup</div>
+      <h2>A fair, repeatable comparison</h2>
+      <div class="split even" style="align-items:start">
+        <div class="grid">
+          <div class="card"><h3>📋 Same questions for everyone</h3><p><strong>Development set:</strong> 200 fixed validation questions (seed 42) for tuning. <strong>Test set:</strong> 500 unseen questions, used once in M4.</p></div>
+          <div class="card"><h3>⚖️ LLM-as-judge</h3><p><strong>Gemini 3.5 Flash</strong> grades each answer of Gemini 3.8 Flash against the real customer answer: <em>correct / partially correct / incorrect / not answered</em>, and flags <strong>unsupported claims</strong>. It never sees which strategy produced the answer.</p></div>
+          <div class="card"><h3>🧾 Experiment log</h3><p>Every run writes its configuration, metrics, date and Git commit to <code>experiments/experiment_log.csv</code>, plus every single answer to <code>experiments/runs/</code>.</p></div>
+        </div>
+        <div class="table-box">
+          <table class="t" style="font-size:14px">
+            <tr><th>Metric</th><th>Definition</th></tr>
+            <tr><td><strong>Judged accuracy</strong></td><td class="muted">share correct or partially correct</td></tr>
+            <tr><td><strong>Yes/no accuracy</strong></td><td class="muted">predicted yes/no = clear label (abstaining counts as wrong)</td></tr>
+            <tr><td><strong>Unsupported claims</strong></td><td class="muted">share of all answers stating a product fact backed by neither the evidence nor the reference</td></tr>
+            <tr><td><strong>Coverage</strong></td><td class="muted">share answered from evidence (not "not sure")</td></tr>
+            <tr><td><strong>Evidence recall</strong></td><td class="muted">retrieved passages contain ≥ 50% of the answer's key words</td></tr>
+            <tr><td><strong>Latency, tokens</strong></td><td class="muted">p50 / p95 seconds, tokens per answer (= cost)</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="notes">To compare strategies fairly, every strategy answers exactly the same questions: 200 validation questions for development, and 500 unseen test questions for the final evaluation. Grading is done by a second model, Gemini 3.5 Flash, acting as a judge. It compares each answer with the real customer answer and flags any claim about the product that is not supported. It never knows which strategy wrote the answer. And every single run is logged with its settings, its metrics, and its Git commit, so any result can be traced and reproduced.</div>
+    </section>
+
+    <section class="slide m3" data-section="M3 · Model Development" data-title="Retrieval-only results">
+      <div class="kicker">M3 · Retrieval only (no LLM), 600 validation questions</div>
+      <h2>Hybrid search finds the evidence most often</h2>
+      <div class="split" style="align-items:center">
+        <figure><img src="{{img:../../M3_Model_Development/figures/1_retrieval_recall.png}}"><figcaption>Evidence recall at k = 3, 5, 10 (answerable questions)</figcaption></figure>
+        <div class="grid">
+          <div class="bars">
+            <div class="small muted">Evidence recall @ 5 passages</div>
+            <div class="bar-row" style="grid-template-columns:110px minmax(0,1fr) 50px"><span>Random</span><div class="bar-track"><div class="bar-fill grey" style="width:25.9%"></div></div><span class="bar-val">26%</span></div>
+            <div class="bar-row" style="grid-template-columns:110px minmax(0,1fr) 50px"><span>S1 BM25</span><div class="bar-track"><div class="bar-fill blue" style="width:36.9%"></div></div><span class="bar-val">37%</span></div>
+            <div class="bar-row" style="grid-template-columns:110px minmax(0,1fr) 50px"><span>S2 Semantic</span><div class="bar-track"><div class="bar-fill purple" style="width:35.5%"></div></div><span class="bar-val">36%</span></div>
+            <div class="bar-row" style="grid-template-columns:110px minmax(0,1fr) 50px"><span><strong>S3 Hybrid</strong></span><div class="bar-track"><div class="bar-fill orange" style="width:40.3%"></div></div><span class="bar-val">40%</span></div>
+          </div>
+          <div class="callout small">All three beat random, and hybrid is best at k = 3, 5 and 10. Recall jumps from 40% to 62% when going from 5 to <strong>10 passages</strong>, which we use in M4.</div>
+        </div>
+      </div>
+      <div class="notes">First I tested retrieval on its own, without the language model, on 600 validation questions. The question is simple: do the retrieved passages contain the words of the real answer? All three strategies clearly beat a random baseline, and the hybrid finds the evidence most often. Recall with five passages is only around 40 percent, but it rises to 62 percent with ten passages. That observation directly led to one of my improvements in M4.</div>
+    </section>
+
+    <section class="slide m3" data-section="M3 · Model Development" data-title="M3 results: baseline vs candidates">
+      <div class="kicker">M3 · Development set, 200 questions, prompt v1, k = 5</div>
+      <h2>No retrieval guesses; first RAG prompt is far too cautious</h2>
+      <div class="split" style="align-items:center">
+        <figure><img src="{{img:../../M3_Model_Development/figures/2_m3_strategies.png}}"><figcaption>Judged accuracy, share answered, and share of answers with unsupported claims</figcaption></figure>
+        <div class="grid">
+          <div class="card" style="border-left:5px solid var(--red)"><h3>S0 No retrieval</h3><p>72% judged accuracy, but <strong style="color:var(--red)">78% of answers contain unsupported claims</strong>. It invents details it cannot know.</p></div>
+          <div class="card" style="border-left:5px solid var(--orange)"><h3>S1–S3 with prompt v1</h3><p>Almost <strong>zero</strong> unsupported claims, but it says <strong>"not sure" on ~75%</strong> of questions, even when reviews hint at the answer.</p></div>
+          <div class="callout small">Baseline: S0 and S1. Best candidate: <strong>S3 hybrid</strong> (34% vs 29%). The real problem is <strong>over-caution</strong>, which M4 attacks.</div>
+        </div>
+      </div>
+      <div class="notes">This is the key result of M3. The no-retrieval baseline, S0, answers almost everything and is right 72 percent of the time, but 78 percent of its answers contain claims that nothing supports. It is guessing. The RAG strategies with my first, simple prompt are the opposite: practically no invented facts, but they say "not sure" on about three quarters of the questions, even when the reviews clearly hint at the answer. So the hybrid was the best candidate, and the real problem to solve next was over-caution.</div>
+    </section>

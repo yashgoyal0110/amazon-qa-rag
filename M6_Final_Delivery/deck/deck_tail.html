@@ -1,0 +1,83 @@
+  </div></div>
+  <div id="notes-panel"><div class="lbl">Speaker script</div><div id="notes-text"></div></div>
+  <div id="bar">
+    <button id="prev" title="Previous (←)">← Prev</button>
+    <span id="counter"></span>
+    <button id="next" title="Next (→)">Next →</button>
+    <div id="progress"><div></div></div>
+    <button id="notes-btn" title="Speaker script (N)">Script</button>
+    <button id="side-btn" title="Sidebar (S)">Sidebar</button>
+    <button id="full-btn" title="Fullscreen (F)">Fullscreen</button>
+  </div>
+</main>
+<script>
+  const slides = [...document.querySelectorAll(".slide")];
+  const deck = document.getElementById("deck"), viewport = document.getElementById("viewport");
+  const toc = document.getElementById("toc");
+  const params = new URLSearchParams(location.search);
+  if (params.has("export")) document.body.classList.add("export");
+
+  let lastGroup = null;
+  slides.forEach((s, i) => {
+    // wrap everything below the title in a vertically centred body
+    const h = s.querySelector(":scope > h2");
+    if (h && !s.classList.contains("divider") && !s.classList.contains("title")) {
+      const body = document.createElement("div"); body.className = "body";
+      [...s.children].filter(c => c.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_PRECEDING && !c.classList.contains("notes"))
+        .forEach(c => body.appendChild(c));
+      s.insertBefore(body, s.querySelector(":scope > .notes"));
+    }
+    const foot = document.createElement("div");
+    foot.className = "foot";
+    foot.innerHTML = `<span>Answering Amazon Customer Questions with RAG</span><span><b>${s.dataset.section || ""}</b> &nbsp; ${i + 1} / ${slides.length}</span>`;
+    s.appendChild(foot);
+    if (s.dataset.section !== lastGroup) {
+      const g = document.createElement("div"); g.className = "toc-group"; g.textContent = s.dataset.section; toc.appendChild(g);
+      lastGroup = s.dataset.section;
+    }
+    const b = document.createElement("div");
+    b.className = "toc-item"; b.innerHTML = `<span class="n">${i + 1}</span><span>${s.dataset.title}</span>`;
+    b.onclick = () => go(i); toc.appendChild(b);
+  });
+  const items = [...document.querySelectorAll(".toc-item")];
+
+  function fit() {
+    if (document.body.classList.contains("export")) return;
+    const pad = 28, w = viewport.clientWidth - pad, h = viewport.clientHeight - pad;
+    const scale = Math.min(w / 1280, h / 720);
+    deck.style.transform = `translate(-50%, -50%) scale(${scale})`;
+  }
+  let cur = 0;
+  function go(i) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, j) => s.classList.toggle("active", j === cur));
+    items.forEach((t, j) => t.classList.toggle("active", j === cur));
+    items[cur].scrollIntoView({ block: "nearest" });
+    document.getElementById("counter").textContent = `${cur + 1} / ${slides.length}`;
+    document.querySelector("#progress div").style.width = `${(cur + 1) / slides.length * 100}%`;
+    const n = slides[cur].querySelector(".notes");
+    document.getElementById("notes-text").innerHTML = n ? n.innerHTML : "";
+    history.replaceState(null, "", location.search + "#" + (cur + 1));
+    fit();
+  }
+  const toggle = cls => { document.body.classList.toggle(cls); setTimeout(fit, 30); };
+  document.getElementById("prev").onclick = () => go(cur - 1);
+  document.getElementById("next").onclick = () => go(cur + 1);
+  document.getElementById("notes-btn").onclick = e => { toggle("show-notes"); e.target.classList.toggle("on"); };
+  document.getElementById("side-btn").onclick = () => toggle("no-sidebar");
+  document.getElementById("full-btn").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  document.addEventListener("keydown", e => {
+    if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+    else if (["ArrowLeft", "PageUp"].includes(e.key)) go(cur - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(slides.length - 1);
+    else if (e.key.toLowerCase() === "n") document.getElementById("notes-btn").click();
+    else if (e.key.toLowerCase() === "s") toggle("no-sidebar");
+    else if (e.key.toLowerCase() === "f") document.getElementById("full-btn").click();
+  });
+  addEventListener("resize", fit);
+  document.addEventListener("fullscreenchange", () => setTimeout(fit, 50));
+  go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
