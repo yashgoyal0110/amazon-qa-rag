@@ -477,7 +477,72 @@ A: The first call makes 70% / 30%, the second halves the 30% into validation and
 
 ---
 
-## 13. Glossary
+## 13. M3 to M6 explained (and more viva questions)
+
+**Where to look:** [M3 notebook](M3_Model_Development/M3_Model_Development.ipynb) · [M4 notebook](M4_Evaluation_Optimization/M4_Evaluation_Optimization.ipynb) · [M5 deployment](M5_Deployment/M5_Deployment.md) · [Final report](M6_Final_Delivery/Final_Report.pdf) · [Slides](M6_Final_Delivery/Presentation.html) · [Speaker script](M6_Final_Delivery/Presentation_Script.md)
+
+### 13.1 M3: what we built
+- One Python package, **`ragqa/`**, does everything: load passages, retrieve (S0–S3), call Gemini, judge, compute metrics, log experiments.
+- **Per-product search:** we only search the passages of the product the shopper is looking at.
+- **S1 BM25** = keyword search (`rank-bm25`). **S2 semantic** = Gemini embeddings (`gemini-embedding-001`, computed by the API, cached on disk). **S3 hybrid** = Reciprocal Rank Fusion: score = 1/(60 + BM25 rank) + 1/(60 + semantic rank).
+- Gemini 3.8 Flash returns **JSON**: answer, yes/no, not_sure, sources. Gemini 3.5 Flash **judges** each answer against the real customer answer.
+- Every run is written to **`experiments/experiment_log.csv`** with its settings, metrics and Git commit.
+- **M3 finding:** S0 (no retrieval) is often right but 78% of its answers contain made-up details; RAG with the first prompt is far too cautious ("not sure" on ~75%).
+
+### 13.2 M4: how we improved and evaluated it
+| Step | Change | Accuracy (dev) |
+|---|---|---|
+| 0 | first prompt, 5 passages | 34% |
+| 1 | prompt v2 (use indirect review evidence) | 41% |
+| 2 | 10 passages | 46% |
+| 3 | 20 passages (rejected: +50% tokens for little gain) | 49% |
+| 4 | **prompt v3**: may give general guidance, but must label it "The product information doesn't say, but..." | **83%** |
+| 5 | "high" thinking (rejected: 20× tokens, p95 34 s, no gain) | 82.5% |
+
+**Final test (500 unseen questions):** accuracy 74% (no retrieval) → **90%** (hybrid); answers with unsupported claims 74% → **12%** (only **1%** among evidence-based answers). BM25, semantic and hybrid are **statistically tied** (McNemar p ≈ 0.5); hybrid is chosen because it is the most **robust** (worst drop 1.3 points vs 5.3 for semantic on paraphrases). Honest abstention on unanswerable questions: **72%**. Weak spot: strict yes/no accuracy (60%; 77% when it commits) does not beat "Always Yes" (78% on this sample), largely because the automatic yes/no labels are noisy.
+
+### 13.3 M5: the deployed app
+- `uvicorn app.main:app` → http://localhost:8000 (app), `/monitor` (dashboard), `/docs` (API docs).
+- Every answer has a **badge**: green = based on product info & reviews, orange = labelled general guidance, grey = not sure, red = model knowledge only (S0) or service issue.
+- **Performance:** median 3.6 s, p95 5.8 s (5 s target narrowly missed), 52 answers/min with 4 users, 100% success.
+- **Failure handling:** Gemini down → show the best evidence instead of an error; embeddings down → BM25; bad input → friendly 4xx error; rate limit 30 requests/min.
+
+### 13.4 Live demo (2 minutes)
+1. Start the app **before** the presentation: `source .venv/bin/activate && uvicorn app.main:app --port 8000`.
+2. Open **http://localhost:8000/?asin=B002QKZLZ6&q=does%20this%20fit%20the%20voyager%20legend&compare=1**: S0 says "No" (red badge), S1–S3 say "Yes" citing a review (the real answer is "Yes! a perfect fit").
+3. Click any product on the left, click one of its example questions, press **Ask**, then open "Evidence" to show the cited review.
+4. Open **/monitor** to show the dashboard.
+
+All test-set answers are cached, so the demo questions answer instantly even on slow Wi-Fi.
+
+### 13.5 Viva questions for M3–M6
+**Q: Why use a different model as the judge?** So no model grades its own answers (self-preference bias). We also checked the judge against objective yes/no labels: 86.7% agreement.
+
+**Q: What is Reciprocal Rank Fusion and why use it?** It adds 1/(60 + rank) from each retriever. It only uses ranks, so BM25 scores and cosine similarities (different scales) can be combined without tuning weights.
+
+**Q: Which retrieval strategy is best?** The three RAG strategies (88–91%) are statistically tied; the big differences are retrieval vs no retrieval, and the prompt. We chose hybrid for robustness.
+
+**Q: Why did accuracy jump so much with prompt v3?** Most questions ask for facts that are not in the product data. v1/v2 said "not sure" (counted as wrong); v3 gives useful general guidance but labels it, so the user knows it is not confirmed.
+
+**Q: Isn't v3 just allowing hallucination?** It allows general answers but forces a visible label. Evidence-based answers contain unsupported claims only 1% of the time, labelled ones 20%. For risky categories you can switch to the strict prompt (0% unsupported claims).
+
+**Q: How did you test robustness?** The same 150 test questions rewritten with typos, in casual text-speak, and paraphrased by Gemini 3.5 Flash. Hybrid drops at most 1.3 points.
+
+**Q: How do you know the improvements are real?** A paired McNemar test on the same 500 questions (S3 vs S0: p < 0.0001) and 95% bootstrap confidence intervals.
+
+**Q: Why tune on validation and test only once?** If you tune on the test set you overfit to it, and the reported numbers become too optimistic.
+
+**Q: What did you optimise?** Number of passages (k = 10, not 20), thinking level (low, not high: 20× fewer output tokens, much faster), response caching, and pre-computed embeddings (retrieval 1.7 s → 0.45 s).
+
+**Q: What happens if Gemini is down?** Retries with back-off, then the app shows the most relevant evidence passages instead of an error. We tested this live with an invalid key.
+
+**Q: Which targets did you miss, and why?** Strict yes/no accuracy (noisy automatic labels), evidence-based coverage (the information is not in the data), word-overlap recall (a coarse proxy), and narrowly: unsupported claims (12% vs 10%) and p95 latency (5.8 s vs 5 s).
+
+**Q: How would you improve it?** Add product specifications to the knowledge base, collect human labels to calibrate the judge, add a re-ranker, stream answers, and A/B test with real shoppers.
+
+---
+
+## 14. Glossary
 
 - **Ablation:** removing one component to see its effect (more of a Research Track term).
 - **Chi-square test:** a statistical test of whether category proportions differ between groups.
